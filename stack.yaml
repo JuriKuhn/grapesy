@@ -1,0 +1,28 @@
+snapshot:
+  url: https://raw.githubusercontent.com/commercialhaskell/stackage-snapshots/master/lts/24/6.yaml
+
+# User packages to be built.
+# Various formats can be used as shown in the example below.
+#
+# packages:
+# - some-directory
+# - https://example.com/foo/bar/baz-0.0.2.tar.gz
+#   subdirs:
+#   - auto-update
+#   - wai
+
+allow-newer: true
+
+allow-newer-deps:
+- grapesy
+
+packages:
+- grapesy
+- grpc-spec
+
+
+extra-deps:
+- http2-tls-0.4.9
+- tls-2.1.11
+- random-1.3.1
+- snappy-c-0.1.1
