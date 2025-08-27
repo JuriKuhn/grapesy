@@ -78,6 +78,7 @@ module Network.GRPC.Client (
   , ServerDisconnected(..)
   , CallSetupFailure(..)
   , InvalidTrailers(..)
+  , Authority(..)
   ) where
 
 import Network.GRPC.Client.Call

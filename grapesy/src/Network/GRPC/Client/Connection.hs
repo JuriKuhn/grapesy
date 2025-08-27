@@ -27,6 +27,7 @@ module Network.GRPC.Client.Connection (
   , getConnectionToServer
   , getOutboundCompression
   , updateConnectionMeta
+  , Authority(..)
   ) where
 
 import Control.Concurrent
@@ -296,13 +297,15 @@ isFatalException err
 {-------------------------------------------------------------------------------
   Server address
 -------------------------------------------------------------------------------}
+newtype Authority = Authority { unAuthority :: String } deriving stock (Show, Eq, Ord)
+
 
 data Server =
     -- | Make insecure connection (without TLS) to the given server
     ServerInsecure Address
 
     -- | Make secure connection (with TLS) to the given server
-  | ServerSecure ServerValidation SslKeyLog Address
+  | ServerSecure ServerValidation SslKeyLog Address (Maybe Authority)
 
     -- | Make a local connection over a Unix domain socket
   | ServerUnix FilePath
@@ -485,8 +488,8 @@ stayConnected connParams initialServer connStateVar connOutOfScope = do
           case server of
             ServerInsecure addr ->
               connectInsecure connParams attempt addr
-            ServerSecure validation sslKeyLog addr ->
-              connectSecure connParams attempt validation sslKeyLog addr
+            ServerSecure validation sslKeyLog addr mbAuth ->
+              connectSecure connParams attempt validation sslKeyLog addr mbAuth
             ServerUnix path ->
               connectUnix connParams attempt path
 
@@ -596,8 +599,9 @@ connectSecure ::
   -> ServerValidation
   -> SslKeyLog
   -> Address
+  -> Maybe Authority
   -> IO ()
-connectSecure connParams attempt validation sslKeyLog addr = do
+connectSecure connParams attempt validation sslKeyLog addr mbAuth = do
     keyLogger <- Util.TLS.keyLogger sslKeyLog
     caStore   <- Util.TLS.validationCAStore validation
 
@@ -619,6 +623,7 @@ connectSecure connParams attempt validation sslKeyLog addr = do
                 http2StreamWindowSize connHTTP2Settings
             , HTTP2.TLS.Client.settingsConnectionWindowSize = fromIntegral $
                 http2ConnectionWindowSize connHTTP2Settings
+            , HTTP2.TLS.Client.settingsServerNameOverride = maybe Nothing (Just . unAuthority) mbAuth
             }
 
         clientConfig :: HTTP2.Client.ClientConfig
@@ -630,7 +635,7 @@ connectSecure connParams attempt validation sslKeyLog addr = do
     HTTP2.TLS.Client.runWithConfig
           clientConfig
           settings
-          (addressHost addr)
+          (maybe (addressHost addr) unAuthority mbAuth {-addressHost addr-})
           (addressPort addr)
         $ \sendRequest _aux -> do
       let conn = Session.ConnectionToServer sendRequest
